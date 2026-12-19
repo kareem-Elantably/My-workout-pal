@@ -10,6 +10,7 @@ import '../../core/providers.dart';
 import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import '../../data/milestone_repository.dart';
+import '../../data/settings_repository.dart';
 import '../../data/workout_repository.dart';
 import '../auth/validators.dart';
 import 'notifications_button.dart';
@@ -69,6 +70,7 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
                 if (v.numberValue != null) ProgressPoint(m.dueDate, v.numberValue!.toDouble()),
         ];
         final exercise = exercises.value?.where((e) => e.id == _exerciseId).firstOrNull ?? exercises.value?.firstOrNull;
+        final unit = (ref.watch(userSettingsProvider).value ?? const UserSettings()).weightUnit;
         return RefreshIndicator(
           onRefresh: () async {
             ref.invalidate(_loggedExercisesProvider(widget.traineeId));
@@ -104,9 +106,11 @@ class _ProgressViewState extends ConsumerState<ProgressView> {
                       data: (points) => points.length < 2
                           ? Padding(padding: const EdgeInsets.all(16), child: Text(l10n.notEnoughData))
                           : _LineChart(
-                              points: points,
+                              points: exercise.tracking == Tracking.weightReps
+                                  ? [for (final p in points) ProgressPoint(p.date, unit.fromKg(p.value).toDouble())]
+                                  : points,
                               unit: switch (exercise.tracking) {
-                                Tracking.weightReps => l10n.kg,
+                                Tracking.weightReps => weightUnitLabel(context, unit),
                                 Tracking.reps => '×',
                                 Tracking.duration => l10n.secondsShort,
                                 Tracking.distanceDuration => 'm',

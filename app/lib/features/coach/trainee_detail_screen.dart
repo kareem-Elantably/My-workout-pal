@@ -11,6 +11,7 @@ import '../../core/widgets.dart';
 import '../../data/milestone_repository.dart';
 import '../admin/application_screen.dart' show formatAnswer;
 import '../home/coach_home.dart';
+import '../shared/day_history.dart';
 import '../shared/notes_screen.dart';
 import '../shared/plan_views.dart';
 import '../shared/progress_views.dart';
@@ -33,10 +34,6 @@ final _answersProvider = FutureProvider.autoDispose.family<(List<QuestionStep>, 
   final results = await Future.wait([repo.loadSteps(AppRole.trainee), repo.loadAnswers(id)]);
   return (results[0] as List<QuestionStep>, results[1] as Map<String, Object?>);
 });
-
-final _recentSessionsProvider = FutureProvider.autoDispose.family<List<WorkoutSession>, String>(
-  (ref, id) => ref.watch(workoutRepositoryProvider).recentSessions(id, limit: 20),
-);
 
 final _schedulesProvider = FutureProvider.autoDispose.family<List<MilestoneSchedule>, String>(
   (ref, id) => ref.watch(milestoneRepositoryProvider).schedules(id),
@@ -120,7 +117,7 @@ class TraineeDetailScreen extends ConsumerWidget {
           _WorkoutTab(traineeId: traineeId),
           _NutritionTab(traineeId: traineeId),
           _ProgressTab(traineeId: traineeId),
-          _LogsTab(traineeId: traineeId),
+          DayHistoryView(traineeId: traineeId),
           NotesList(aboutUserId: traineeId),
         ]),
       ),
@@ -152,7 +149,10 @@ class _OverviewTab extends ConsumerWidget {
                 title: Text(l10n.streakDays(status.streak)),
               ),
               ListTile(
-                leading: Icon(status.trainedToday ? Icons.check_circle : Icons.radio_button_unchecked),
+                leading: Icon(
+                  status.trainedToday ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: status.trainedToday ? trainedGreen : null,
+                ),
                 title: Text(status.trainedToday ? l10n.trainedToday : l10n.notTrainedToday),
               ),
               if (status.mealsTotalToday > 0)
@@ -515,60 +515,6 @@ class _CheckInDialogState extends State<_CheckInDialog> {
           child: Text(l10n.save),
         ),
       ],
-    );
-  }
-}
-
-class _LogsTab extends ConsumerWidget {
-  const _LogsTab({required this.traineeId});
-
-  final String traineeId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = context.l10n;
-    final sessions = ref.watch(_recentSessionsProvider(traineeId));
-    final plans = ref.watch(_traineePlansProvider(traineeId)).value;
-    final format = DateFormat.MMMEd(Localizations.localeOf(context).toString());
-    final dayNames = {
-      for (final v in plans?.$1?.versions ?? const <WorkoutVersion>[])
-        for (final d in v.days) d.id: d,
-    };
-    final exercises = {
-      for (final d in dayNames.values)
-        for (final e in d.exercises) e.id: e,
-    };
-    return AsyncBody(
-      value: sessions,
-      onRetry: () => ref.invalidate(_recentSessionsProvider(traineeId)),
-      builder: (list) => list.isEmpty
-          ? EmptyList(icon: Icons.history, title: l10n.noWorkoutsYet)
-          : ListView(
-              children: [
-                for (final s in list)
-                  ExpansionTile(
-                    title: Text('${format.format(s.date)} · ${dayNames[s.workoutDayId]?.name ?? ''}'),
-                    subtitle: Text(l10n.setsLogged(s.sets.length)),
-                    children: [
-                      for (final set in (s.sets.toList()..sort((a, b) => a.setNumber.compareTo(b.setNumber))))
-                        ListTile(
-                          dense: true,
-                          title: Text(exercises[set.dayExerciseId]?.exercise.name(context) ?? ''),
-                          trailing: Text(
-                            [
-                              if (set.weightKg != null) '${formatNum(set.weightKg)} ${l10n.kg}',
-                              if (set.reps != null) '× ${set.reps}',
-                              if (set.distanceM != null) '${formatNum(set.distanceM)} m',
-                              if (set.durationSeconds != null) '${set.durationSeconds} ${l10n.secondsShort}',
-                            ].join('  '),
-                            textDirection: TextDirection.ltr,
-                          ),
-                        ),
-                      if (s.note != null) ListTile(dense: true, title: Text(s.note!)),
-                    ],
-                  ),
-              ],
-            ),
     );
   }
 }

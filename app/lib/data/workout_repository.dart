@@ -63,16 +63,6 @@ class WorkoutRepository {
     return row == null ? null : WorkoutSession.fromJson(row);
   }
 
-  Future<List<WorkoutSession>> recentSessions(String traineeId, {int limit = 30}) async {
-    final rows = await _client
-        .from('workout_sessions')
-        .select('*, set_logs(*)')
-        .eq('trainee_id', traineeId)
-        .order('session_date', ascending: false)
-        .limit(limit);
-    return rows.map(WorkoutSession.fromJson).toList();
-  }
-
   Future<WorkoutSession> startSession(String traineeId, String workoutDayId, DateTime day) async {
     final row = await _client
         .from('workout_sessions')

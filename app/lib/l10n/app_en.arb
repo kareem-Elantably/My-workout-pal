@@ -698,5 +698,50 @@
   "workoutPlanPreparing": "Your workout plan is being prepared",
   "workoutSaved": "Workout saved 💪",
   "workoutTemplates": "Workout templates",
-  "yesterday": "Yesterday"
+  "yesterday": "Yesterday",
+  "lb": "lb",
+  "tapToType": "Tap to type a number",
+  "weightSettings": "Weight unit & step",
+  "weightUnit": "Unit",
+  "kilograms": "Kilograms (kg)",
+  "pounds": "Pounds (lb)",
+  "weightStep": "Each + or − adds",
+  "weightSettingsHint": "Used when you log and when weights are shown. Saved weights don't change. Tap a weight to type it exactly.",
+  "workoutNote": "Notes about this workout (optional)",
+  "workoutNoteHint": "How did it feel? Anything for your coach?",
+  "notificationSettings": "Notification settings",
+  "notificationSettingsHint": "Reminder times and what to notify you about",
+  "allNotifications": "All notifications",
+  "allNotificationsOnHint": "Turn off to stop every reminder and notification.",
+  "allNotificationsOffHint": "Off: no reminders or notifications. You can still see them in the app.",
+  "pushNotifications": "Notify me about",
+  "showOlderDays": "Show older days",
+  "noWorkout": "No workout",
+  "trainedDay": "Trained: {name}",
+  "@trainedDay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingLoggedThisDay": "Nothing logged this day",
+  "trainedThisDay": "Trained this day",
+  "setNumber": "Set {number}",
+  "@setNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "repsCount": "{count} reps",
+  "@repsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notEaten": "Not eaten"
 }

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/local_notifications.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
-import '../../core/widgets.dart';
 import '../../data/social_repository.dart';
 import '../../l10n/gen/app_localizations.dart';
 
@@ -26,24 +25,29 @@ String reminderTitle(AppLocalizations l10n, Reminder r) => switch (r.kind) {
     };
 
 /// Schedules the reminders on this phone; called on start and after changes.
+/// With all notifications off, every reminder is cancelled.
 Future<void> syncReminders(WidgetRef ref, AppLocalizations l10n) async {
-  final reminders = await ref.read(socialRepositoryProvider).reminders();
+  final settings = await ref.read(userSettingsProvider.future);
+  final reminders = settings.notificationsOn ? await ref.read(socialRepositoryProvider).reminders() : const <Reminder>[];
   await LocalNotifications.instance.scheduleReminders(reminders, (r) => reminderText(l10n, r));
 }
 
-/// The trainee's own reminder times: one per meal, plus workout, check-in
-/// and daily log. Until changed, the defaults apply (meal times from the
-/// plan or the sign-up answers).
-class RemindersScreen extends ConsumerWidget {
-  const RemindersScreen({super.key});
+/// The trainee's reminders on this phone: one per meal, plus workout,
+/// check-in and daily log, each with its own time and on/off switch. Until
+/// changed, the defaults apply (meal times from the plan or the sign-up).
+class ReminderTiles extends ConsumerWidget {
+  const ReminderTiles({super.key, required this.enabled});
 
-  Future<void> _save(BuildContext context, WidgetRef ref, Reminder r, {String? time, bool? enabled}) async {
+  /// False while all notifications are off.
+  final bool enabled;
+
+  Future<void> _save(BuildContext context, WidgetRef ref, Reminder r, {String? time, bool? on}) async {
     try {
       await ref.read(socialRepositoryProvider).saveReminder(
             kind: r.kind,
             mealSlot: r.mealSlot,
             time: time ?? r.time ?? '09:00',
-            enabled: enabled ?? r.enabled,
+            enabled: on ?? r.enabled,
           );
       ref.invalidate(remindersProvider);
       if (!context.mounted) return;
@@ -58,45 +62,43 @@ class RemindersScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final reminders = ref.watch(remindersProvider);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.reminders)),
-      body: AsyncBody(
-        value: reminders,
-        onRetry: () => ref.invalidate(remindersProvider),
-        builder: (list) => ListView(
-          children: [
-            Padding(padding: const EdgeInsets.all(16), child: Text(l10n.remindersHint)),
+    return ref.watch(remindersProvider).when(
+          loading: () => const LinearProgressIndicator(),
+          error: (e, _) => ListTile(
+            title: Text(errorMessage(context, e)),
+            trailing: TextButton(onPressed: () => ref.invalidate(remindersProvider), child: Text(l10n.retry)),
+          ),
+          data: (list) => Column(children: [
             for (final r in list)
               SwitchListTile(
                 title: Text(reminderTitle(l10n, r)),
                 subtitle: InkWell(
-                  onTap: () async {
-                    final parts = (r.time ?? '09:00').split(':');
-                    final picked = await showTimePicker(
-                      context: context,
-                      initialTime: TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])),
-                    );
-                    if (picked != null && context.mounted) {
-                      final time = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-                      await _save(context, ref, r, time: time, enabled: true);
-                    }
-                  },
+                  onTap: !enabled
+                      ? null
+                      : () async {
+                          final parts = (r.time ?? '09:00').split(':');
+                          final picked = await showTimePicker(
+                            context: context,
+                            initialTime: TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1])),
+                          );
+                          if (picked != null && context.mounted) {
+                            final time = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                            await _save(context, ref, r, time: time, on: true);
+                          }
+                        },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
                       r.time == null ? l10n.setTime : '${r.time}  ✎',
-                      style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                      style: TextStyle(color: enabled ? Theme.of(context).colorScheme.primary : null),
                       textDirection: TextDirection.ltr,
                     ),
                   ),
                 ),
                 value: r.enabled,
-                onChanged: (on) => _save(context, ref, r, enabled: on),
+                onChanged: enabled ? (on) => _save(context, ref, r, on: on) : null,
               ),
-          ],
-        ),
-      ),
-    );
+          ]),
+        );
   }
 }

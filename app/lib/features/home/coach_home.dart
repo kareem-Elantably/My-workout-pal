@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/providers.dart';
 import '../../core/ui.dart';
+import '../../core/widgets.dart';
 import '../../data/home_repository.dart';
 import '../shared/notifications_button.dart';
 
@@ -62,7 +63,16 @@ class _TraineeTile extends StatelessWidget {
     final needsAttention = trainee.missedDays7 > 0 || trainee.milestonesDue > 0 || trainee.unreadMessages > 0;
     return ListTile(
       onTap: () => context.push('/coach/trainees/${trainee.traineeId}'),
-      leading: CircleAvatar(child: Text(trainee.fullName.characters.firstOrNull ?? '?')),
+      // A green tick on the avatar: trained today.
+      leading: Badge(
+        isLabelVisible: trainee.trainedToday,
+        backgroundColor: trainedGreen,
+        padding: EdgeInsets.zero,
+        largeSize: 18,
+        offset: const Offset(4, -4),
+        label: const Icon(Icons.check, size: 14, color: Colors.white),
+        child: CircleAvatar(child: Text(trainee.fullName.characters.firstOrNull ?? '?')),
+      ),
       title: Text(trainee.fullName),
       subtitle: Text(status.join(' · '), style: needsAttention ? TextStyle(color: theme.colorScheme.error) : null),
       trailing: Row(

@@ -30,8 +30,8 @@ import '../features/shared/meal_converter_screen.dart';
 import '../features/shared/more_tab.dart';
 import '../features/shared/notes_screen.dart';
 import '../features/shared/notifications_screen.dart';
+import '../features/shared/settings_screens.dart';
 import '../features/shared/progress_views.dart';
-import '../features/trainee/reminders_screen.dart';
 import '../features/trainee/trainee_shell.dart';
 import '../features/trainee/workout_log_screen.dart';
 import 'redirect.dart';
@@ -42,6 +42,7 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 /// Screens every role has, under its own home so back stays in the role.
 List<RouteBase> _sharedRoutes() => [
       GoRoute(path: 'notifications', builder: (_, _) => const NotificationsScreen()),
+      GoRoute(path: 'notification-settings', builder: (_, _) => const NotificationSettingsScreen()),
       GoRoute(path: 'notes', builder: (_, _) => const NotesScreen()),
       GoRoute(path: 'tools', builder: (_, _) => const MealConverterScreen()),
       GoRoute(
@@ -129,7 +130,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               date: DateTime.parse(state.uri.queryParameters['date']!),
             ),
           ),
-          GoRoute(path: 'reminders', builder: (_, _) => const RemindersScreen()),
           GoRoute(
             path: 'subscription',
             builder: (_, _) => const SubscriptionScreen(),
