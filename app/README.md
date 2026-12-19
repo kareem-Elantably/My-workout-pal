@@ -72,7 +72,14 @@ row-level security. Never put the secret key or the database password here.
 **Everyone**: Arabic/English, push notifications (Firebase), email links
 that open the app (confirm sign-up, reset password).
 
-Not yet: offline sync (PowerSync), animations (Rive/Lottie).
+**Look and motion**: Cairo font (Arabic and Latin, bundled), rounded cards,
+light and dark themes. Screens fade forward, tabs fade in, lists flow in,
+ticks pop when a set or meal is logged, the streak counts up, the rest timer
+is a ring, and finishing a workout or all of today's meals shows confetti.
+All motion is skipped when the phone asks for reduced motion
+(`core/motion.dart`).
+
+Not yet: offline sync (PowerSync).
 
 ### Push notifications
 

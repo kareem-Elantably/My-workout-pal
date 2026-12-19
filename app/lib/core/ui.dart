@@ -47,7 +47,17 @@ class MessageView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 72, color: theme.colorScheme.primary),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: MediaQuery.maybeDisableAnimationsOf(context) ?? false ? 1 : 0.6, end: 1),
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.elasticOut,
+              builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(color: theme.colorScheme.primaryContainer.withValues(alpha: 0.6), shape: BoxShape.circle),
+                child: Icon(icon, size: 56, color: theme.colorScheme.primary),
+              ),
+            ),
             const SizedBox(height: 24),
             Text(title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
             if (body != null) ...[
@@ -135,7 +145,15 @@ class FormScaffold extends StatelessWidget {
           automaticallyImplyLeading: automaticallyImplyLeading,
           bottom: progress == null
               ? null
-              : PreferredSize(preferredSize: const Size.fromHeight(4), child: LinearProgressIndicator(value: progress)),
+              : PreferredSize(
+                  preferredSize: const Size.fromHeight(4),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: progress),
+                    duration: const Duration(milliseconds: 400),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) => LinearProgressIndicator(value: value),
+                  ),
+                ),
         ),
         body: Form(
           key: formKey,

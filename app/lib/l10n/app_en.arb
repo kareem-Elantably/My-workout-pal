@@ -743,5 +743,18 @@
       }
     }
   },
-  "notEaten": "Not eaten"
+  "notEaten": "Not eaten",
+  "workoutCelebration": "Workout done! Great job",
+  "mealsCelebration": "All of today's meals done!",
+  "setsDone": "{done}/{total} sets",
+  "@setsDone": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  }
 }

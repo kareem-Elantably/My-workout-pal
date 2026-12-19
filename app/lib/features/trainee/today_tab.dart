@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/motion.dart';
 import '../../core/plan_models.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
 import '../../core/widgets.dart';
 import '../../data/milestone_repository.dart';
 import '../../data/workout_repository.dart';
+import '../../theme/app_theme.dart';
 import '../shared/notifications_button.dart';
 
 class TodayData {
@@ -113,11 +115,14 @@ class _TodayTabState extends ConsumerState<TodayTab> {
                     : ListView(
                         padding: const EdgeInsets.only(bottom: 24),
                         children: [
-                          if (d.isToday) _StreakCard(streak: d.streak),
-                          for (final m in d.milestones)
-                            if (d.isToday && m.submittedAt == null && !m.dueDate.isAfter(_day)) _MilestoneDueCard(milestone: m),
-                          _WorkoutSection(data: d),
-                          if (d.nutritionVersion != null) _MealsSection(data: d),
+                          for (final (i, section) in [
+                            if (d.isToday) _StreakCard(streak: d.streak),
+                            for (final m in d.milestones)
+                              if (d.isToday && m.submittedAt == null && !m.dueDate.isAfter(_day)) _MilestoneDueCard(milestone: m),
+                            _WorkoutSection(data: d),
+                            if (d.nutritionVersion != null) _MealsSection(data: d),
+                          ].indexed)
+                            EntranceAnimation(key: ValueKey((_day, i)), index: i, child: section),
                         ],
                       ),
               ),
@@ -138,13 +143,44 @@ class _StreakCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final milestone = const [100, 30, 7].where((m) => streak >= m).firstOrNull;
-    return Card(
+    const onFire = Colors.white;
+    return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      color: theme.colorScheme.tertiaryContainer,
-      child: ListTile(
-        leading: Icon(Icons.local_fire_department, color: theme.colorScheme.tertiary, size: 36),
-        title: Text(context.l10n.streakDays(streak), style: theme.textTheme.titleLarge),
-        subtitle: milestone == null ? null : Text(context.l10n.streakMilestone(milestone)),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: streak > 0 ? const [Color(0xFFFF8A00), Color(0xFFE5482E)] : const [Color(0xFF8D99AE), Color(0xFF5C677D)],
+        ),
+        boxShadow: [BoxShadow(color: const Color(0xFFE5482E).withValues(alpha: streak > 0 ? 0.25 : 0), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: onFire.withValues(alpha: 0.2), shape: BoxShape.circle),
+            child: streak > 0
+                ? const PulsingIcon(Icons.local_fire_department, color: onFire, size: 34)
+                : const Icon(Icons.local_fire_department_outlined, color: onFire, size: 34),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CountUpText(
+                  streak,
+                  builder: (n) => context.l10n.streakDays(n),
+                  style: theme.textTheme.titleLarge?.copyWith(color: onFire),
+                ),
+                if (milestone != null)
+                  Text(context.l10n.streakMilestone(milestone), style: theme.textTheme.bodyMedium?.copyWith(color: onFire)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -217,29 +253,56 @@ class _WorkoutSection extends ConsumerWidget {
     final suggested = next?.workoutDayId == null ? null : data.dayById(next!.workoutDayId!);
 
     Widget card;
+    var hero = false;
     if (session != null && loggedDay != null) {
+      final done = session.completedAt != null;
       card = ListTile(
-        leading: Icon(session.completedAt != null ? Icons.check_circle : Icons.timelapse, color: theme.colorScheme.tertiary),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: CircleAvatar(
+          backgroundColor: done ? trainedGreen : theme.colorScheme.secondaryContainer,
+          foregroundColor: done ? Colors.white : theme.colorScheme.onSecondaryContainer,
+          child: Icon(done ? Icons.check : Icons.timelapse),
+        ),
         title: Text('${l10n.dayNumber(loggedDay.dayNumber)} · ${loggedDay.name}'),
         subtitle: Text(session.completedAt != null ? l10n.workoutDone : l10n.workoutInProgress),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => _open(context, loggedDay.id),
       );
     } else if (data.isToday && next != null && !next.isPlannedRest && suggested != null) {
+      hero = true;
+      const onHero = Colors.white;
       card = Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('${l10n.dayNumber(suggested.dayNumber)} · ${suggested.name}', style: theme.textTheme.titleLarge),
-            Text(l10n.exerciseCount(suggested.exercises.length), style: theme.textTheme.bodyMedium),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.dayNumber(suggested.dayNumber), style: theme.textTheme.labelLarge?.copyWith(color: onHero.withValues(alpha: 0.8))),
+                      Text(suggested.name, style: theme.textTheme.headlineSmall?.copyWith(color: onHero)),
+                      Text(l10n.exerciseCount(suggested.exercises.length), style: theme.textTheme.bodyMedium?.copyWith(color: onHero.withValues(alpha: 0.8))),
+                    ],
+                  ),
+                ),
+                Icon(Icons.fitness_center, size: 48, color: onHero.withValues(alpha: 0.25)),
+              ],
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.accent, foregroundColor: AppTheme.navy),
               icon: const Icon(Icons.play_arrow),
               label: Text(l10n.startWorkout),
               onPressed: () => _open(context, suggested.id),
             ),
-            TextButton(onPressed: () => _chooseDay(context), child: Text(l10n.chooseAnotherDay)),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: onHero),
+              onPressed: () => _chooseDay(context),
+              child: Text(l10n.chooseAnotherDay),
+            ),
           ],
         ),
       );
@@ -268,7 +331,18 @@ class _WorkoutSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(l10n.todayWorkout),
-        Card(margin: const EdgeInsets.symmetric(horizontal: 16), child: card),
+        if (hero)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+              gradient: AppTheme.heroGradient(theme.colorScheme),
+              boxShadow: [BoxShadow(color: AppTheme.navy.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 8))],
+            ),
+            child: card,
+          )
+        else
+          Card(margin: const EdgeInsets.symmetric(horizontal: 16), child: card),
       ],
     );
   }
@@ -288,9 +362,10 @@ class _MealsSection extends ConsumerWidget {
     final me = ref.watch(myIdProvider);
     final repo = ref.read(nutritionRepositoryProvider);
 
-    Future<void> run(Future<void> Function() action) async {
+    Future<void> run(Future<void> Function() action, {bool completesAll = false}) async {
       try {
         await action();
+        if (completesAll && context.mounted) celebrate(context, message: l10n.mealsCelebration, icon: Icons.restaurant);
         ref.invalidate(todayDataProvider(data.day));
       } catch (e) {
         if (context.mounted) showError(context, e);
@@ -302,26 +377,45 @@ class _MealsSection extends ConsumerWidget {
       children: [
         SectionTitle(
           l10n.meals,
-          trailing: allDone
-              ? Chip(avatar: const Icon(Icons.check, size: 18), label: Text(l10n.allMealsDone))
-              : TextButton.icon(
-                  icon: const Icon(Icons.done_all),
-                  label: Text(l10n.markAllMealsDone),
-                  onPressed: () => run(() => repo.logAll(traineeId: me, meals: version.meals, existing: data.mealLogs, day: data.day)),
-                ),
+          trailing: AnimatedSwitcher(
+            duration: motionMedium,
+            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: FadeTransition(opacity: animation, child: child)),
+            child: allDone
+                ? Chip(
+                    key: const ValueKey('done'),
+                    avatar: const Icon(Icons.check, size: 18, color: Colors.white),
+                    backgroundColor: trainedGreen,
+                    side: BorderSide.none,
+                    labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(color: Colors.white),
+                    label: Text(l10n.allMealsDone),
+                  )
+                : TextButton.icon(
+                    key: const ValueKey('todo'),
+                    icon: const Icon(Icons.done_all),
+                    label: Text(l10n.markAllMealsDone),
+                    onPressed: () => run(
+                      () => repo.logAll(traineeId: me, meals: version.meals, existing: data.mealLogs, day: data.day),
+                      completesAll: data.isToday,
+                    ),
+                  ),
+          ),
         ),
         for (final meal in version.meals)
           _MealCard(
             meal: meal,
             log: logs[meal.id],
             showMacros: data.nutritionPlan!.showMacros,
-            onSelect: (option) => run(() => repo.logMeal(
-                  traineeId: me,
-                  mealId: meal.id,
-                  day: data.day,
-                  optionId: option?.id,
-                  changeNote: logs[meal.id]?.changeNote,
-                )),
+            onSelect: (option) => run(
+              () => repo.logMeal(
+                traineeId: me,
+                mealId: meal.id,
+                day: data.day,
+                optionId: option?.id,
+                changeNote: logs[meal.id]?.changeNote,
+              ),
+              // Logging the last meal of today.
+              completesAll: data.isToday && !logs.containsKey(meal.id) && version.meals.where((m) => !logs.containsKey(m.id)).length == 1,
+            ),
             onUndo: (log) => run(() => repo.unlogMeal(log.id)),
             onNote: (log, note) => run(() => repo.logMeal(
                   traineeId: me,
@@ -362,16 +456,24 @@ class _MealCard extends StatelessWidget {
         (meal.options.length == 1 ? meal.options.first : null);
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Padding(
+      child: AnimatedContainer(
+        duration: motionMedium,
+        curve: Curves.easeOut,
+        color: done ? trainedGreen.withValues(alpha: 0.08) : Colors.transparent,
         padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Checkbox(
-                  value: done,
-                  onChanged: (checked) => checked == true ? onSelect(selected) : onUndo(log!),
+                PopOnChange(
+                  trigger: done,
+                  child: Checkbox(
+                    value: done,
+                    activeColor: trainedGreen,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                    onChanged: (checked) => checked == true ? onSelect(selected) : onUndo(log!),
+                  ),
                 ),
                 Expanded(
                   child: Text(

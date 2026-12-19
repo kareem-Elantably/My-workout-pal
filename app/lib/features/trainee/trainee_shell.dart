@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/motion.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
 import '../shared/chat_screens.dart';
@@ -52,7 +53,7 @@ class _TraineeShellState extends ConsumerState<TraineeShell> {
       ]),
     ];
     return Scaffold(
-      body: IndexedStack(index: _tab, children: tabs),
+      body: FadeIndexedStack(index: _tab, children: tabs),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),

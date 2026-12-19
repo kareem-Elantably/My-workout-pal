@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/motion.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
 import '../../core/widgets.dart';
@@ -33,10 +34,13 @@ class CoachHome extends ConsumerWidget {
           onRefresh: () => ref.refresh(coachDashboardProvider.future),
           child: list.isEmpty
               ? ListView(children: [MessageView(icon: Icons.groups_outlined, title: l10n.noTraineesYet)])
-              : ListView.separated(
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                   itemCount: list.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, i) => _TraineeTile(trainee: list[i]),
+                  itemBuilder: (context, i) => EntranceAnimation(
+                    index: i,
+                    child: Card(margin: const EdgeInsets.only(bottom: 8), child: _TraineeTile(trainee: list[i])),
+                  ),
                 ),
         ),
       ),
@@ -61,7 +65,10 @@ class _TraineeTile extends StatelessWidget {
       if (trainee.unreadMessages > 0) l10n.unreadMessages(trainee.unreadMessages),
     ];
     final needsAttention = trainee.missedDays7 > 0 || trainee.milestonesDue > 0 || trainee.unreadMessages > 0;
+    // A steady colour per person, so the list is easy to scan.
+    final hue = (trainee.traineeId.hashCode % 360).toDouble();
     return ListTile(
+      contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 6, 12, 6),
       onTap: () => context.push('/coach/trainees/${trainee.traineeId}'),
       // A green tick on the avatar: trained today.
       leading: Badge(
@@ -71,16 +78,27 @@ class _TraineeTile extends StatelessWidget {
         largeSize: 18,
         offset: const Offset(4, -4),
         label: const Icon(Icons.check, size: 14, color: Colors.white),
-        child: CircleAvatar(child: Text(trainee.fullName.characters.firstOrNull ?? '?')),
+        child: CircleAvatar(
+          backgroundColor: HSLColor.fromAHSL(1, hue, 0.45, theme.brightness == Brightness.light ? 0.88 : 0.3).toColor(),
+          foregroundColor: theme.colorScheme.onSurface,
+          child: Text(trainee.fullName.characters.firstOrNull ?? '?', style: const TextStyle(fontWeight: FontWeight.w700)),
+        ),
       ),
-      title: Text(trainee.fullName),
+      title: Text(trainee.fullName, style: theme.textTheme.titleMedium),
       subtitle: Text(status.join(' · '), style: needsAttention ? TextStyle(color: theme.colorScheme.error) : null),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.local_fire_department, color: theme.colorScheme.tertiary),
-          Text('${trainee.streak}'),
-        ],
+      trailing: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFF8A00).withValues(alpha: trainee.streak > 0 ? 0.15 : 0.06),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.local_fire_department, size: 20, color: trainee.streak > 0 ? const Color(0xFFE5482E) : theme.colorScheme.outline),
+            Text('${trainee.streak}', style: theme.textTheme.titleSmall),
+          ],
+        ),
       ),
     );
   }

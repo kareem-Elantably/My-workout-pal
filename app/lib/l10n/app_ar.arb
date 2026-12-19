@@ -438,5 +438,8 @@
   "trainedThisDay": "اتمرن اليوم ده",
   "setNumber": "مجموعة {number}",
   "repsCount": "{count} عدة",
-  "notEaten": "ما اتاكلتش"
+  "notEaten": "ما اتاكلتش",
+  "workoutCelebration": "برافو! التمرين خلص",
+  "mealsCelebration": "كل وجبات النهارده خلصت!",
+  "setsDone": "{done}/{total} مجموعات"
 }
