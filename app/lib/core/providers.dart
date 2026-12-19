@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/admin_repository.dart';
 import '../data/auth_repository.dart';
+import '../data/history_repository.dart';
 import '../data/home_repository.dart';
 import '../data/library_repository.dart';
 import '../data/milestone_repository.dart';
@@ -14,6 +15,7 @@ import '../data/nutrition_repository.dart';
 import '../data/onboarding_repository.dart';
 import '../data/plan_editor_repository.dart';
 import '../data/session_repository.dart';
+import '../data/settings_repository.dart';
 import '../data/social_repository.dart';
 import '../data/workout_repository.dart';
 import 'models.dart';
@@ -34,6 +36,32 @@ final milestoneRepositoryProvider = Provider((ref) => MilestoneRepository(ref.wa
 final socialRepositoryProvider = Provider((ref) => SocialRepository(ref.watch(supabaseClientProvider)));
 final libraryRepositoryProvider = Provider((ref) => LibraryRepository(ref.watch(supabaseClientProvider)));
 final planEditorRepositoryProvider = Provider((ref) => PlanEditorRepository(ref.watch(supabaseClientProvider)));
+final settingsRepositoryProvider = Provider((ref) => SettingsRepository(ref.watch(supabaseClientProvider)));
+final historyRepositoryProvider = Provider((ref) => HistoryRepository(ref.watch(supabaseClientProvider)));
+
+/// The signed-in user's settings. Changes show at once and are saved in
+/// the background; until they load, the defaults apply (kg, 2.5, all on).
+class UserSettingsNotifier extends AsyncNotifier<UserSettings> {
+  @override
+  Future<UserSettings> build() async {
+    // Reload for whoever signs in next.
+    if (ref.watch(sessionProvider.select((s) => s.value)) is! SignedIn) return const UserSettings();
+    return ref.watch(settingsRepositoryProvider).load();
+  }
+
+  Future<void> save(UserSettings settings) async {
+    final previous = state;
+    state = AsyncData(settings);
+    try {
+      await ref.read(settingsRepositoryProvider).save(settings);
+    } catch (_) {
+      state = previous;
+      rethrow;
+    }
+  }
+}
+
+final userSettingsProvider = AsyncNotifierProvider<UserSettingsNotifier, UserSettings>(UserSettingsNotifier.new);
 
 /// The signed-in user's id (screens below the router always have one).
 final myIdProvider = Provider<String>((ref) => (ref.watch(sessionProvider).requireValue as SignedIn).data.userId);

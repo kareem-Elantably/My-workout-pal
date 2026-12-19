@@ -3,12 +3,14 @@ import 'package:fitness_app/core/providers.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:fitness_app/core/plan_models.dart';
 import 'package:fitness_app/data/admin_repository.dart';
+import 'package:fitness_app/data/history_repository.dart';
 import 'package:fitness_app/data/home_repository.dart';
 import 'package:fitness_app/data/library_repository.dart';
 import 'package:fitness_app/data/milestone_repository.dart';
 import 'package:fitness_app/data/nutrition_repository.dart';
 import 'package:fitness_app/data/onboarding_repository.dart';
 import 'package:fitness_app/data/plan_editor_repository.dart';
+import 'package:fitness_app/data/settings_repository.dart';
 import 'package:fitness_app/data/social_repository.dart';
 import 'package:fitness_app/data/workout_repository.dart';
 import 'package:fitness_app/l10n/gen/app_localizations.dart';
@@ -34,6 +36,10 @@ class MockPlanEditorRepository extends Mock implements PlanEditorRepository {}
 
 class MockLibraryRepository extends Mock implements LibraryRepository {}
 
+class MockSettingsRepository extends Mock implements SettingsRepository {}
+
+class MockHistoryRepository extends Mock implements HistoryRepository {}
+
 /// All data mocks with "nothing yet" answers; tests stub what they need.
 class Mocks {
   Mocks() {
@@ -55,6 +61,9 @@ class Mocks {
     when(() => admin.earnings(any(), any(), byTrainee: any(named: 'byTrainee'), coachId: any(named: 'coachId')))
         .thenAnswer((_) async => []);
     when(() => admin.pendingApplications()).thenAnswer((_) async => []);
+    when(() => settings.load()).thenAnswer((_) async => const UserSettings());
+    when(() => settings.save(any())).thenAnswer((_) async {});
+    when(() => settings.notificationTypes()).thenAnswer((_) async => []);
   }
 
   final onboarding = MockOnboardingRepository();
@@ -66,6 +75,8 @@ class Mocks {
   final admin = MockAdminRepository();
   final planEditor = MockPlanEditorRepository();
   final library = MockLibraryRepository();
+  final settings = MockSettingsRepository();
+  final history = MockHistoryRepository();
 
   List<Override> get overrides => [
         onboardingRepositoryProvider.overrideWithValue(onboarding),
@@ -77,6 +88,8 @@ class Mocks {
         adminRepositoryProvider.overrideWithValue(admin),
         planEditorRepositoryProvider.overrideWithValue(planEditor),
         libraryRepositoryProvider.overrideWithValue(library),
+        settingsRepositoryProvider.overrideWithValue(settings),
+        historyRepositoryProvider.overrideWithValue(history),
       ];
 }
 
@@ -85,6 +98,7 @@ void registerFallbacks() {
   registerFallbackValue(DateTime(2000));
   registerFallbackValue(<Meal>[]);
   registerFallbackValue(<MealLog>[]);
+  registerFallbackValue(const UserSettings());
   registerFallbackValue(sampleWorkoutPlan().versions.first.days.first.exercises.first);
 }
 

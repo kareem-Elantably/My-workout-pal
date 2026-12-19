@@ -568,4 +568,23 @@ select t.check((select data->>'preview' from notifications where recipient_id = 
                'a chat message notifies the other participant');
 select t.check(private.notify_no_data_today() >= 0, 'the evening nudge runs');
 
+-- User settings: notification choices and weight unit
+select t.check(private.wants_push(t.id('f'), 'chat_message'), 'pushes are on by default');
+set role authenticated;
+select t.login('f');
+insert into user_settings (user_id, muted_types, weight_unit, weight_step)
+values (auth.uid(), '{chat_message}', 'lb', 1);
+select t.check(t.fails($$insert into user_settings (user_id) values (t.id('coach2'))$$),
+               'a user cannot write someone else''s settings');
+select t.check(t.fails($$update user_settings set weight_step = 5 where user_id = auth.uid()$$),
+               'the weight step is 1 or 2.5');
+select t.login('coach2');
+select t.check((select count(*) from user_settings) = 0, 'a user cannot read someone else''s settings');
+reset role;
+select t.check(not private.wants_push(t.id('f'), 'chat_message') and private.wants_push(t.id('f'), 'custom'),
+               'a muted notification type is not pushed, the others are');
+update user_settings set notifications_on = false where user_id = t.id('f');
+select t.check(not private.wants_push(t.id('f'), 'custom'), 'turning notifications off stops every push');
+select t.check(private.wants_push(t.id('coach2'), 'custom'), 'other users are not affected');
+
 \echo 'ALL TESTS PASSED'

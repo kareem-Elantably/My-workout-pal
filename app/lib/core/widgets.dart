@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import '../data/settings_repository.dart';
+import '../features/auth/validators.dart' show parseNumber;
 import 'plan_models.dart';
 import 'ui.dart';
 
@@ -25,7 +27,16 @@ class AsyncBody<T> extends ConsumerWidget {
       );
 }
 
-/// +/- stepper for gym logging: tap to step, hold to keep stepping.
+/// "Trained" / "eaten" ticks: dark enough to read on white.
+const trainedGreen = Color(0xFF1B8A4C);
+
+/// A stored kg value in the user's unit: "60 kg" or "132.3 lb".
+String formatWeight(BuildContext context, num kg, WeightUnit unit) => '${formatNum(unit.fromKg(kg))} ${weightUnitLabel(context, unit)}';
+
+String weightUnitLabel(BuildContext context, WeightUnit unit) => unit == WeightUnit.kg ? context.l10n.kg : context.l10n.lb;
+
+/// +/- stepper for gym logging: tap to step, hold to keep stepping, tap the
+/// number to type it.
 class NumberStepper extends StatefulWidget {
   const NumberStepper({
     super.key,
@@ -71,6 +82,20 @@ class _NumberStepperState extends State<NumberStepper> {
     super.dispose();
   }
 
+  Future<void> _type() async {
+    final value = await showDialog<num>(
+      context: context,
+      builder: (_) => _NumberDialog(
+        value: widget.value,
+        min: widget.min,
+        max: widget.max,
+        decimals: widget.decimals,
+        suffix: widget.suffix?.trim(),
+      ),
+    );
+    if (value != null) widget.onChanged(value);
+  }
+
   Widget _button(IconData icon, num delta) => GestureDetector(
         onLongPressStart: (_) => _startRepeat(delta),
         onLongPressEnd: (_) => _stopRepeat(),
@@ -86,16 +111,80 @@ class _NumberStepperState extends State<NumberStepper> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _button(Icons.remove, -widget.step),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 52),
-            child: Text(
-              '${formatNum(widget.value, decimals: widget.decimals == 0 ? 1 : widget.decimals)}${widget.suffix ?? ''}',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-              textDirection: TextDirection.ltr,
+          Tooltip(
+            message: context.l10n.tapToType,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: _type,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 52, minHeight: 40),
+                child: Center(
+                  child: Text(
+                    '${formatNum(widget.value, decimals: widget.decimals == 0 ? 1 : widget.decimals)}${widget.suffix ?? ''}',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted),
+                    textDirection: TextDirection.ltr,
+                  ),
+                ),
+              ),
             ),
           ),
           _button(Icons.add, widget.step),
+        ],
+      );
+}
+
+/// Types an exact number for a [NumberStepper]; the keyboard's done saves.
+class _NumberDialog extends StatefulWidget {
+  const _NumberDialog({required this.value, required this.min, required this.max, required this.decimals, this.suffix});
+
+  final num value;
+  final num min;
+  final num max;
+  final int decimals;
+  final String? suffix;
+
+  @override
+  State<_NumberDialog> createState() => _NumberDialogState();
+}
+
+class _NumberDialogState extends State<_NumberDialog> {
+  late final String _initial = formatNum(widget.value, decimals: widget.decimals == 0 ? 1 : widget.decimals);
+  // Selected, so typing replaces the old value.
+  late final _controller = TextEditingController(text: _initial)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: _initial.length);
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final n = parseNumber(_controller.text);
+    if (n == null || n < widget.min || n > widget.max) {
+      setState(() => _error = context.l10n.numberBetween(formatNum(widget.min), formatNum(widget.max)));
+      return;
+    }
+    Navigator.pop(context, widget.decimals == 0 ? n.round() : num.parse(n.toStringAsFixed(widget.decimals)));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        content: TextField(
+          controller: _controller,
+          autofocus: true,
+          keyboardType: TextInputType.numberWithOptions(decimal: widget.decimals > 0),
+          textInputAction: TextInputAction.done,
+          textDirection: TextDirection.ltr,
+          style: Theme.of(context).textTheme.headlineSmall,
+          decoration: InputDecoration(suffixText: widget.suffix, errorText: _error),
+          onSubmitted: (_) => _save(),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.cancel)),
+          FilledButton(onPressed: _save, child: Text(context.l10n.save)),
         ],
       );
 }

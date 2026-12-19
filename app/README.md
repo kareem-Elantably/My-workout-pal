@@ -41,16 +41,21 @@ row-level security. Never put the secret key or the database password here.
   the option eaten and a "did you change anything?" note, "all done", the
   streak, due check-ins. Arrows go back 7 days, the edit window.
 - Workout logging: sets pre-filled from last time, +/- steppers (hold to
-  repeat), one tap per set, rest timer, cardio by distance and time.
+  repeat, step 1 or 2.5, tap the number to type it), kg or lb, one tap per
+  set, rest timer, cardio by distance and time, a note on the workout.
 - Plan (read-only), progress charts (weight, best set per exercise),
   check-ins with photos (private; female image rule), realtime text chat,
-  notifications inbox, reminders (on the phone, one per meal, defaults),
+  notifications inbox, notification settings (all off, each push type,
+  each phone reminder's time and on/off),
   meal converter, private notes, subscription days left, delete account.
 
 **Coach** (tabs: Trainees, Chat, Library, Earnings, More)
 - Trainees sorted by who needs attention; a trainee page with prev/next,
   chat, custom notification, overview and sign-up answers, plans, progress
-  with compare and check-in schedules, logs, private notes.
+  with compare and check-in schedules, private notes. Logs are day by day:
+  a green tick on trained days, every set's weight and reps, the meals
+  eaten (option and note), the workout note. Trained-today tick on the
+  trainee list.
 - Workout and nutrition editors. A version with logs is frozen; "new
   version" copies it from today. Templates: apply to a trainee, save as.
 - Excel upload: template download, preview, error rows, names matched to

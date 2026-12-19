@@ -59,6 +59,7 @@ Supabase GitHub integration applies it on merge to `main`. Run the tests with `d
 | B17 | No Arabic exercise names, so matching stays English-only. Arabic food search is normalised (أ/إ/آ→ا, ة→ه, ى→ي, diacritics). |
 | B18 | Coaches define repeating schedules and can add one-off milestones at any time, picking the fields and which are required. `generate_due_milestones()` creates due milestones hourly. Missed = due date passed and not submitted. Required fields are checked on submit. |
 | B19 | `coach_dashboard()`: trainees sorted by missed days, then due milestones, then unread messages. Each row shows today's status, the streak and subscription days left. |
+| B20 | `user_settings`, one row per user (missing = defaults). `notifications_on` stops every push; `muted_types` stops single push types (`private.wants_push`). Phone reminders are switched per reminder in `reminder_settings`, and the app cancels them all while notifications are off. Weights are always stored in kg. `weight_unit` (kg/lb, default kg) and `weight_step` (1 or 2.5, in that unit) only change how the app shows and steps them. |
 
 ## Still open
 - **Deployment:**

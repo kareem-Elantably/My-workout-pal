@@ -1,5 +1,6 @@
 import 'package:fitness_app/core/plan_models.dart';
 import 'package:fitness_app/core/providers.dart';
+import 'package:fitness_app/data/settings_repository.dart';
 import 'package:fitness_app/features/trainee/workout_log_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,5 +85,81 @@ void main() {
     await tester.tap(find.byIcon(Icons.add).first);
     await tester.pump();
     expect(find.text('2.5 kg'), findsOneWidget);
+  });
+
+  void stubSaving() {
+    when(() => mocks.workout.startSession('user-1', 'day-push', any()))
+        .thenAnswer((_) async => WorkoutSession(id: 'session-1', workoutDayId: 'day-push', date: today()));
+    when(() => mocks.workout.saveSet(
+          sessionId: any(named: 'sessionId'),
+          dayExercise: any(named: 'dayExercise'),
+          setNumber: any(named: 'setNumber'),
+          reps: any(named: 'reps'),
+          weightKg: any(named: 'weightKg'),
+          durationSeconds: any(named: 'durationSeconds'),
+          distanceM: any(named: 'distanceM'),
+        )).thenAnswer((_) async => const SetLog(id: 'set-1', dayExerciseId: 'de-bench', setNumber: 1));
+  }
+
+  testWidgets('in pounds with 1 lb steps, weights show in lb and are saved in kg', (tester) async {
+    when(() => mocks.settings.load())
+        .thenAnswer((_) async => const UserSettings(weightUnit: WeightUnit.lb, weightStep: 1));
+    when(() => mocks.workout.activePlan('user-1')).thenAnswer((_) async => sampleWorkoutPlan());
+    when(() => mocks.workout.lastValues('user-1', 'ex-bench')).thenAnswer((_) async => {
+          1: const SetLog(id: '', dayExerciseId: '', setNumber: 1, reps: 9, weightKg: 60),
+        });
+    stubSaving();
+    await pumpLog(tester);
+
+    expect(find.text('132.3 lb'), findsNWidgets(2), reason: '60 kg is shown in pounds');
+    await tester.tap(find.byIcon(Icons.add).first);
+    await tester.pump();
+    expect(find.text('133.3 lb'), findsOneWidget, reason: 'one tap adds 1 lb');
+
+    await tester.tap(find.byTooltip('Log set').first);
+    await tester.pumpAndSettle();
+    final saved = verify(() => mocks.workout.saveSet(
+          sessionId: 'session-1',
+          dayExercise: any(named: 'dayExercise'),
+          setNumber: 1,
+          reps: 9,
+          weightKg: captureAny(named: 'weightKg'),
+          durationSeconds: null,
+          distanceM: null,
+        )).captured.single as num;
+    expect(saved, closeTo(60.45, 0.01), reason: '133.3 lb is stored as kg');
+  });
+
+  testWidgets('tapping a weight lets you type it exactly', (tester) async {
+    when(() => mocks.workout.activePlan('user-1')).thenAnswer((_) async => sampleWorkoutPlan());
+    await pumpLog(tester);
+
+    await tester.tap(find.text('0 kg').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '200000');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a number from 0 to 2000'), findsOneWidget, reason: 'the error says what to do');
+
+    await tester.enterText(find.byType(TextField).last, '62,5');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('62.5 kg'), findsOneWidget);
+    expect(find.text('0 kg'), findsOneWidget, reason: 'only that set changes');
+  });
+
+  testWidgets('the workout note is saved when finishing', (tester) async {
+    when(() => mocks.workout.activePlan('user-1')).thenAnswer((_) async => sampleWorkoutPlan());
+    when(() => mocks.workout.finishSession(any(), note: any(named: 'note'))).thenAnswer((_) async {});
+    stubSaving();
+    await pumpLog(tester);
+
+    await tester.tap(find.byTooltip('Log set').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Notes about this workout (optional)'), 'Shoulder felt tight on set 2');
+    await tester.tap(find.text('Finish workout'));
+    await tester.pumpAndSettle();
+
+    verify(() => mocks.workout.finishSession('session-1', note: 'Shoulder felt tight on set 2')).called(1);
   });
 }

@@ -3,23 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import '../../core/models.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
 import '../../core/widgets.dart';
+import '../../data/settings_repository.dart';
 import '../../router/redirect.dart';
 import 'notifications_button.dart';
+import 'settings_screens.dart';
 
 /// "More": everything that isn't a daily task, one tap away.
-class MoreTab extends StatelessWidget {
+class MoreTab extends ConsumerWidget {
   const MoreTab({super.key, this.extra = const []});
 
   /// Role-specific entries, shown first.
   final List<Widget> extra;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final base = rolePath(context);
+    final logsWeights = base != Routes.home(AppRole.admin);
+    final unit = (ref.watch(userSettingsProvider).value ?? const UserSettings()).weightUnit;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.more)),
       body: ListView(
@@ -30,6 +35,19 @@ class MoreTab extends StatelessWidget {
             title: Text(l10n.notifications),
             onTap: () => context.push('$base/notifications'),
           ),
+          ListTile(
+            leading: const Icon(Icons.notifications_paused_outlined),
+            title: Text(l10n.notificationSettings),
+            subtitle: Text(l10n.notificationSettingsHint),
+            onTap: () => context.push('$base/notification-settings'),
+          ),
+          if (logsWeights)
+            ListTile(
+              leading: const Icon(Icons.fitness_center),
+              title: Text(l10n.weightSettings),
+              subtitle: Text(unit == WeightUnit.kg ? l10n.kilograms : l10n.pounds),
+              onTap: () => showWeightSettings(context),
+            ),
           ListTile(
             leading: const Icon(Icons.sticky_note_2_outlined),
             title: Text(l10n.myNotes),

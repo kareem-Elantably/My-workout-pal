@@ -9,6 +9,8 @@ import '../../core/plan_models.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
 import '../../core/widgets.dart';
+import '../../data/settings_repository.dart';
+import '../shared/settings_screens.dart';
 import 'today_tab.dart';
 
 /// Values of one set row while logging.
@@ -46,12 +48,14 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
   bool _busy = false;
   Timer? _restTimer;
   int _restLeft = 0;
+  final _note = TextEditingController();
 
   bool get _editable => !widget.date.isBefore(today().subtract(const Duration(days: 7)));
 
   @override
   void dispose() {
     _restTimer?.cancel();
+    _note.dispose();
     super.dispose();
   }
 
@@ -64,6 +68,7 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
     final session = await repo.sessionOn(me, widget.date);
     // A session for this date on another day is replaced only if the user agrees.
     _session = session?.workoutDayId == widget.workoutDayId ? session : null;
+    _note.text = _session?.note ?? '';
     final last = await Future.wait([for (final e in _day!.exercises) repo.lastValues(me, e.exercise.id)]);
     for (var i = 0; i < _day!.exercises.length; i++) {
       final exercise = _day!.exercises[i];
@@ -171,7 +176,8 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
     }
     setState(() => _busy = true);
     try {
-      await ref.read(workoutRepositoryProvider).finishSession(_session!.id, note: _session!.note);
+      final note = _note.text.trim();
+      await ref.read(workoutRepositoryProvider).finishSession(_session!.id, note: note.isEmpty ? null : note);
       ref.invalidate(todayDataProvider(widget.date));
       if (mounted) {
         showMessage(context, context.l10n.workoutSaved);
@@ -200,8 +206,16 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
           );
         }
         final day = _day!;
+        final settings = ref.watch(userSettingsProvider).value ?? const UserSettings();
         return FormScaffold(
           title: '${l10n.dayNumber(day.dayNumber)} · ${day.name}',
+          actions: [
+            IconButton(
+              tooltip: l10n.weightSettings,
+              icon: const Icon(Icons.tune),
+              onPressed: () => showWeightSettings(context),
+            ),
+          ],
           primary: _editable
               ? BusyButton(label: l10n.finishWorkout, busy: _busy, onPressed: _finish)
               : FilledButton(onPressed: null, child: Text(l10n.olderThanAWeek)),
@@ -214,6 +228,8 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
               _ExerciseCard(
                 exercise: exercise,
                 rows: _rows[exercise.id]!,
+                unit: settings.weightUnit,
+                weightStep: settings.weightStep,
                 enabled: _editable && !_busy,
                 onToggle: (i) => _toggle(exercise, i),
                 onEdit: (i, change) => _edit(exercise, i, change),
@@ -223,6 +239,19 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
                   rows.add(_SetRow(reps: last?.reps, weight: last?.weight, durationSeconds: last?.durationSeconds, distanceM: last?.distanceM));
                 }),
               ),
+            TextField(
+              controller: _note,
+              enabled: _editable,
+              minLines: 2,
+              maxLines: 5,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                labelText: l10n.workoutNote,
+                hintText: l10n.workoutNoteHint,
+                border: const OutlineInputBorder(),
+              ),
+            ),
           ],
         );
       },
@@ -234,6 +263,8 @@ class _ExerciseCard extends StatelessWidget {
   const _ExerciseCard({
     required this.exercise,
     required this.rows,
+    required this.unit,
+    required this.weightStep,
     required this.enabled,
     required this.onToggle,
     required this.onEdit,
@@ -242,6 +273,8 @@ class _ExerciseCard extends StatelessWidget {
 
   final DayExercise exercise;
   final List<_SetRow> rows;
+  final WeightUnit unit;
+  final num weightStep;
   final bool enabled;
   final ValueChanged<int> onToggle;
   final void Function(int index, void Function(_SetRow row) change) onEdit;
@@ -303,11 +336,12 @@ class _ExerciseCard extends StatelessWidget {
                         children: [
                           if (t.usesWeight)
                             NumberStepper(
-                              value: rows[i].weight ?? 0,
-                              step: 2.5,
+                              value: unit.fromKg(rows[i].weight ?? 0),
+                              step: weightStep,
                               decimals: 1,
-                              suffix: ' ${l10n.kg}',
-                              onChanged: (v) => onEdit(i, (r) => r.weight = v),
+                              max: 2000,
+                              suffix: ' ${weightUnitLabel(context, unit)}',
+                              onChanged: (v) => onEdit(i, (r) => r.weight = unit.toKg(v)),
                             ),
                           if (t.usesReps)
                             NumberStepper(

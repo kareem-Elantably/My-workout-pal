@@ -45,11 +45,6 @@ class _TraineeShellState extends ConsumerState<TraineeShell> {
       const ChatListTab(),
       MoreTab(extra: [
         ListTile(
-          leading: const Icon(Icons.alarm),
-          title: Text(l10n.reminders),
-          onTap: () => context.push('/trainee/reminders'),
-        ),
-        ListTile(
           leading: const Icon(Icons.card_membership),
           title: Text(l10n.subscription),
           onTap: () => context.push('/trainee/subscription'),
