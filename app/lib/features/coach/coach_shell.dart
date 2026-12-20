@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/motion.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
 import '../home/coach_home.dart';
@@ -26,7 +27,7 @@ class _CoachShellState extends ConsumerState<CoachShell> {
     final me = ref.watch(myIdProvider);
     final unreadChats = ref.watch(conversationsProvider).value?.fold<int>(0, (sum, c) => sum + c.unread) ?? 0;
     return Scaffold(
-      body: IndexedStack(index: _tab, children: [
+      body: FadeIndexedStack(index: _tab, children: [
         const CoachHome(),
         const ChatListTab(),
         const LibraryTab(),

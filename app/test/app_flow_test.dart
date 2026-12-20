@@ -132,14 +132,18 @@ void main() {
     await pumpApp(tester, SignedIn(sessionData(roles: {AppRole.trainee})));
 
     expect(find.text('5 day streak'), findsOneWidget);
-    expect(find.text('Day 1 · Push'), findsOneWidget);
+    expect(find.text('Day 1'), findsOneWidget);
+    expect(find.text('Push'), findsOneWidget);
     expect(find.text('Start workout'), findsOneWidget);
     expect(find.text('Choose another day'), findsOneWidget);
     expect(find.text('Breakfast · 08:00'), findsOneWidget);
     expect(find.text('A'), findsOneWidget);
 
     await tester.tap(find.text('All done'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text("All of today's meals done!"), findsOneWidget, reason: 'finishing the meals is celebrated');
     await tester.pumpAndSettle();
+    expect(find.text("All of today's meals done!"), findsNothing, reason: 'the celebration clears itself');
     verify(() => mocks.nutrition.logAll(
           traineeId: 'user-1',
           meals: any(named: 'meals'),

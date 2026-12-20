@@ -161,5 +161,21 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => mocks.workout.finishSession('session-1', note: 'Shoulder felt tight on set 2')).called(1);
+    expect(find.text('Workout done! Great job'), findsNothing, reason: 'the celebration has finished');
+  });
+
+  testWidgets('logging a set fills the progress bar and the set count, with less motion too', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures.allOn;
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    when(() => mocks.workout.activePlan('user-1')).thenAnswer((_) async => sampleWorkoutPlan());
+    stubSaving();
+    await pumpLog(tester);
+
+    expect(find.text('0/2 sets'), findsOneWidget);
+    await tester.tap(find.byTooltip('Log set').first);
+    await tester.pumpAndSettle();
+    expect(find.text('1/2 sets'), findsOneWidget);
+    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.5);
+    expect(find.textContaining('Rest 1:'), findsOneWidget);
   });
 }

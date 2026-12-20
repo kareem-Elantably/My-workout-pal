@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/motion.dart';
 import '../../core/plan_models.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
@@ -48,6 +49,7 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
   bool _busy = false;
   Timer? _restTimer;
   int _restLeft = 0;
+  int _restTotal = 0;
   final _note = TextEditingController();
 
   bool get _editable => !widget.date.isBefore(today().subtract(const Duration(days: 7)));
@@ -161,7 +163,7 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
   void _startRest(int? seconds) {
     _restTimer?.cancel();
     if (seconds == null || seconds <= 0) return;
-    setState(() => _restLeft = seconds);
+    setState(() => _restLeft = _restTotal = seconds);
     _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return timer.cancel();
       setState(() => _restLeft--);
@@ -181,6 +183,7 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
       ref.invalidate(todayDataProvider(widget.date));
       if (mounted) {
         showMessage(context, context.l10n.workoutSaved);
+        celebrate(context, message: context.l10n.workoutCelebration);
         context.pop();
       }
     } catch (e) {
@@ -207,8 +210,11 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
         }
         final day = _day!;
         final settings = ref.watch(userSettingsProvider).value ?? const UserSettings();
+        final allRows = _rows.values.expand((rows) => rows);
+        final setsDone = allRows.where((r) => r.done).length;
         return FormScaffold(
           title: '${l10n.dayNumber(day.dayNumber)} · ${day.name}',
+          progress: allRows.isEmpty ? null : setsDone / allRows.length,
           actions: [
             IconButton(
               tooltip: l10n.weightSettings,
@@ -219,25 +225,29 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
           primary: _editable
               ? BusyButton(label: l10n.finishWorkout, busy: _busy, onPressed: _finish)
               : FilledButton(onPressed: null, child: Text(l10n.olderThanAWeek)),
-          secondary: _restLeft > 0
-              ? Text(l10n.restTimer('${_restLeft ~/ 60}:${(_restLeft % 60).toString().padLeft(2, '0')}'),
-                  style: Theme.of(context).textTheme.titleMedium)
-              : null,
+          secondary: AnimatedSize(
+            duration: motionMedium,
+            curve: Curves.easeOut,
+            child: _restLeft > 0 ? _RestTimer(left: _restLeft, total: _restTotal) : const SizedBox(width: double.infinity),
+          ),
           children: [
-            for (final exercise in day.exercises)
-              _ExerciseCard(
-                exercise: exercise,
-                rows: _rows[exercise.id]!,
-                unit: settings.weightUnit,
-                weightStep: settings.weightStep,
-                enabled: _editable && !_busy,
-                onToggle: (i) => _toggle(exercise, i),
-                onEdit: (i, change) => _edit(exercise, i, change),
-                onAddSet: () => setState(() {
-                  final rows = _rows[exercise.id]!;
-                  final last = rows.isEmpty ? null : rows.last;
-                  rows.add(_SetRow(reps: last?.reps, weight: last?.weight, durationSeconds: last?.durationSeconds, distanceM: last?.distanceM));
-                }),
+            for (final (index, exercise) in day.exercises.indexed)
+              EntranceAnimation(
+                index: index,
+                child: _ExerciseCard(
+                  exercise: exercise,
+                  rows: _rows[exercise.id]!,
+                  unit: settings.weightUnit,
+                  weightStep: settings.weightStep,
+                  enabled: _editable && !_busy,
+                  onToggle: (i) => _toggle(exercise, i),
+                  onEdit: (i, change) => _edit(exercise, i, change),
+                  onAddSet: () => setState(() {
+                    final rows = _rows[exercise.id]!;
+                    final last = rows.isEmpty ? null : rows.last;
+                    rows.add(_SetRow(reps: last?.reps, weight: last?.weight, durationSeconds: last?.durationSeconds, distanceM: last?.distanceM));
+                  }),
+                ),
               ),
             TextField(
               controller: _note,
@@ -249,7 +259,6 @@ class _WorkoutLogScreenState extends ConsumerState<WorkoutLogScreen> {
               decoration: InputDecoration(
                 labelText: l10n.workoutNote,
                 hintText: l10n.workoutNoteHint,
-                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -305,6 +314,7 @@ class _ExerciseCard extends StatelessWidget {
                     child: Chip(label: Text(l10n.superset(exercise.supersetGroup!)), visualDensity: VisualDensity.compact),
                   ),
                 Expanded(child: Text(exercise.exercise.name(context), style: theme.textTheme.titleMedium)),
+                _SetsDoneBadge(done: rows.where((r) => r.done).length, total: rows.length),
               ],
             ),
             Text(details.join(' · '), style: theme.textTheme.bodySmall),
@@ -324,8 +334,15 @@ class _ExerciseCard extends StatelessWidget {
               ]),
             const SizedBox(height: 8),
             for (var i = 0; i < rows.length; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+              AnimatedContainer(
+                duration: motionMedium,
+                curve: Curves.easeOut,
+                margin: const EdgeInsets.symmetric(vertical: 2),
+                padding: const EdgeInsetsDirectional.fromSTEB(6, 2, 2, 2),
+                decoration: BoxDecoration(
+                  color: rows[i].done ? trainedGreen.withValues(alpha: 0.1) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 child: Row(
                   children: [
                     SizedBox(width: 28, child: Text('${i + 1}', style: theme.textTheme.titleSmall)),
@@ -373,12 +390,17 @@ class _ExerciseCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    IconButton.filled(
-                      tooltip: rows[i].done ? l10n.undoSet : l10n.logSet,
-                      isSelected: rows[i].done,
-                      icon: const Icon(Icons.check),
-                      style: rows[i].done ? null : IconButton.styleFrom(backgroundColor: theme.colorScheme.surfaceContainerHighest, foregroundColor: theme.colorScheme.onSurfaceVariant),
-                      onPressed: enabled ? () => onToggle(i) : null,
+                    PopOnChange(
+                      trigger: rows[i].done,
+                      child: IconButton.filled(
+                        tooltip: rows[i].done ? l10n.undoSet : l10n.logSet,
+                        isSelected: rows[i].done,
+                        icon: const Icon(Icons.check),
+                        style: rows[i].done
+                            ? IconButton.styleFrom(backgroundColor: trainedGreen, foregroundColor: Colors.white)
+                            : IconButton.styleFrom(backgroundColor: theme.colorScheme.surfaceContainerHighest, foregroundColor: theme.colorScheme.onSurfaceVariant),
+                        onPressed: enabled ? () => onToggle(i) : null,
+                      ),
                     ),
                   ],
                 ),
@@ -390,6 +412,79 @@ class _ExerciseCard extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "2/3 sets", turning green with a tick when every set is done.
+class _SetsDoneBadge extends StatelessWidget {
+  const _SetsDoneBadge({required this.done, required this.total});
+
+  final int done;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final complete = total > 0 && done >= total;
+    return PopOnChange(
+      trigger: complete,
+      child: AnimatedContainer(
+        duration: motionMedium,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: complete ? trainedGreen : theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (complete) const Padding(padding: EdgeInsetsDirectional.only(end: 4), child: Icon(Icons.check, size: 16, color: Colors.white)),
+            Text(
+              context.l10n.setsDone(done, total),
+              style: theme.textTheme.labelMedium?.copyWith(color: complete ? Colors.white : theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Rest countdown: a ring that empties smoothly, with the time left.
+class _RestTimer extends StatelessWidget {
+  const _RestTimer({required this.left, required this.total});
+
+  final int left;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SizedBox.square(
+            dimension: 26,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: total == 0 ? 0 : left / total),
+              duration: const Duration(seconds: 1),
+              builder: (context, value, _) => CircularProgressIndicator(
+                value: value,
+                strokeWidth: 4,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            context.l10n.restTimer('${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}'),
+            style: theme.textTheme.titleMedium,
+          ),
+        ],
       ),
     );
   }

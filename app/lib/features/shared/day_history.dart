@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
+import '../../core/motion.dart';
 import '../../core/plan_models.dart';
 import '../../core/providers.dart';
 import '../../core/ui.dart';
@@ -48,7 +49,11 @@ class _DayHistoryViewState extends ConsumerState<DayHistoryView> {
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
           children: [
             for (final (i, day) in days.indexed)
-              _DayCard(day: day, unit: unit, initiallyExpanded: i == 0 && !day.isEmpty),
+              EntranceAnimation(
+                key: ValueKey(day.date),
+                index: i,
+                child: _DayCard(day: day, unit: unit, initiallyExpanded: i == 0 && !day.isEmpty),
+              ),
             const SizedBox(height: 8),
             Center(
               child: TextButton.icon(

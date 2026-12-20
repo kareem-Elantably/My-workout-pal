@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/motion.dart';
 import '../../core/ui.dart';
 import '../shared/more_tab.dart';
 import 'admin_home.dart';
@@ -23,7 +24,7 @@ class _AdminShellState extends State<AdminShell> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return Scaffold(
-      body: IndexedStack(index: _tab, children: [
+      body: FadeIndexedStack(index: _tab, children: [
         const AdminHome(),
         const PeopleTab(),
         const SubscriptionsTab(),
