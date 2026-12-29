@@ -1,0 +1,98 @@
+name: iOS TestFlight
+
+# Builds the iPhone app on a Mac and uploads it to TestFlight, on every
+# merge to main that touches the app, or by hand (Actions -> iOS TestFlight
+# -> Run workflow). Signing certificates and profiles are created and
+# fetched through the App Store Connect API, so no Mac or Xcode is needed
+# on your side. Setup (Apple account, secrets): app/README.md, "iPhone
+# (TestFlight)". Until the secrets are added this workflow skips itself.
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/ios-testflight.yml']
+  workflow_dispatch:
+
+# One upload at a time; a newer merge waits instead of cancelling an upload.
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+env:
+  BUNDLE_ID: com.myworkoutpal.fitnessapp
+
+jobs:
+  # Cheap check on Linux, so the Mac isn't started while the secrets are missing.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.secrets.outputs.ready }}
+    steps:
+      - id: secrets
+        env:
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERT_KEY: ${{ secrets.IOS_CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          missing=""
+          [ -n "$ISSUER_ID" ] || missing="$missing APP_STORE_CONNECT_ISSUER_ID"
+          [ -n "$KEY_ID" ] || missing="$missing APP_STORE_CONNECT_KEY_ID"
+          [ -n "$PRIVATE_KEY" ] || missing="$missing APP_STORE_CONNECT_PRIVATE_KEY"
+          [ -n "$CERT_KEY" ] || missing="$missing IOS_CERTIFICATE_PRIVATE_KEY"
+          if [ -n "$missing" ]; then
+            echo "::notice title=TestFlight upload skipped::Missing repository secrets:$missing. See app/README.md, iPhone (TestFlight)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  testflight:
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    env:
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      # Key of the distribution certificate. Kept the same between runs, so
+      # the same certificate is reused instead of a new one each time.
+      CERTIFICATE_PRIVATE_KEY: ${{ secrets.IOS_CERTIFICATE_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the App Store Connect tools
+        run: pip install codemagic-cli-tools==0.73.4
+
+      - name: Signing certificate and App Store profile
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - run: flutter pub get
+
+      # Version from pubspec.yaml; the build number goes up with every run,
+      # as App Store Connect requires.
+      - name: Build the signed app
+        run: |
+          flutter build ipa --release \
+            --build-number=${{ github.run_number }} \
+            --export-options-plist="$HOME/export_options.plist"
+
+      - name: Upload to TestFlight
+        run: app-store-connect publish --path build/ios/ipa/*.ipa
