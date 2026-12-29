@@ -34,6 +34,59 @@ com.myworkoutpal.fitnessapp://auth-callback
 Only the **publishable** key belongs in the app; access is enforced by
 row-level security. Never put the secret key or the database password here.
 
+## iPhone (TestFlight)
+
+`.github/workflows/ios-testflight.yml` builds the iPhone app on GitHub's Macs
+and uploads it to TestFlight on every merge to `main` (or by hand: Actions ->
+iOS TestFlight -> Run workflow). It skips itself until the four secrets below
+exist. One-time setup:
+
+1. **Apple Developer Program** ($99/year): developer.apple.com/programs.
+2. **Register the app ID** (Certificates, Identifiers & Profiles ->
+   Identifiers -> +, App IDs): bundle ID `com.myworkoutpal.fitnessapp`, and
+   tick **Push Notifications**.
+3. **Create the app** in App Store Connect (Apps -> + -> New App) with that
+   bundle ID.
+4. **API key**: App Store Connect -> Users and Access -> Integrations -> App
+   Store Connect API -> Team Keys -> +, access **Admin** (it creates the
+   signing certificate and profile). Download the `.p8` file (only possible
+   once) and note the **Key ID** and the **Issuer ID** shown above the list.
+5. **Certificate key**: one private key that the signing certificate is made
+   from, so the same certificate is reused on every build. In a terminal
+   (macOS, Linux, or Windows 10+):
+
+   ```
+   ssh-keygen -t rsa -b 2048 -m PEM -f ios_cert_key -q -N ""
+   ```
+
+   This makes `ios_cert_key` (the secret) and `ios_cert_key.pub` (not needed).
+6. **GitHub secrets** (repository -> Settings -> Secrets and variables ->
+   Actions -> New repository secret):
+
+   | Secret | Value |
+   |---|---|
+   | `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID from step 4 |
+   | `APP_STORE_CONNECT_KEY_ID` | Key ID from step 4 |
+   | `APP_STORE_CONNECT_PRIVATE_KEY` | the whole `.p8` file, including the BEGIN/END lines |
+   | `IOS_CERTIFICATE_PRIVATE_KEY` | the whole `ios_cert_key` file, including the BEGIN/END lines |
+
+   Then delete the downloaded files from your computer, or keep them
+   somewhere safe; they give access to your Apple account.
+7. **Push notifications on iPhone**: Certificates, Identifiers & Profiles ->
+   Keys -> +, tick Apple Push Notifications service, download the `.p8`, and
+   upload it in Firebase -> Project settings -> Cloud Messaging -> Apple app
+   configuration (with its Key ID and your Team ID).
+
+**Testers.** A build appears in App Store Connect -> TestFlight about 10-30
+minutes after the upload. Internal testers (up to 100 people added to your
+App Store Connect team) can install it right away. For anyone else, create
+an external group, add the build, and fill in Test Information (what to test,
+a contact email, and a test account Apple can sign in with); the first build
+of each version gets a short Apple beta review. Testers install Apple's
+TestFlight app and open the invite or public link. Builds expire after 90
+days. The version shown is `version:` in `pubspec.yaml`; the build number is
+the workflow's run number.
+
 ## What's in the app
 
 **Trainee** (tabs: Today, Plan, Progress, Chat, More)
